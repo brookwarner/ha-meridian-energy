@@ -1,10 +1,16 @@
 """Shared test fixtures."""
 import importlib.abc
 import importlib.machinery
+import inspect
 import sys
 import types
+from functools import partial
 from pathlib import Path
 from unittest.mock import MagicMock
+
+import aiohttp
+import aioresponses.core
+import pytest
 
 
 # Make the custom_components package importable as a top-level module.
@@ -64,3 +70,14 @@ class _HomeAssistantLoader(importlib.abc.Loader):
 # Install the finder before any meridian_energy imports.
 if not any(isinstance(finder, _HomeAssistantMetaPathFinder) for finder in sys.meta_path):
     sys.meta_path.insert(0, _HomeAssistantMetaPathFinder())
+
+
+@pytest.fixture(autouse=True)
+def _response_writer(monkeypatch):
+    """Supply the writer required by aiohttp 3.14 when building mock responses."""
+    if "stream_writer" in inspect.signature(aiohttp.ClientResponse).parameters:
+        monkeypatch.setattr(
+            aioresponses.core,
+            "ClientResponse",
+            partial(aiohttp.ClientResponse, stream_writer=MagicMock(spec=aiohttp.abc.AbstractStreamWriter)),
+        )
